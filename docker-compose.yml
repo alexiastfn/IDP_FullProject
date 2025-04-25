@@ -1,0 +1,88 @@
+version: '3.8'
+
+services:
+  kong:
+    image: kong:3.5
+    container_name: kong
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /etc/kong/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+    ports:
+      - "8000:8000"
+      - "8001:8001"
+    volumes:
+      - ./APIGateway/kong.yml:/etc/kong/kong.yml:ro
+    depends_on:
+      - userservice
+
+  userdb:
+    build:
+      context: ./UserServiceDB
+    container_name: userdb
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  userservice:
+    build:
+      context: ./UserService
+    container_name: userservice
+    ports:
+      - "5000:5000"
+    depends_on:
+      - userdb
+    env_file:
+      - ./UserService/.env
+    environment:
+      - FLASK_APP=src/app.py
+      - FLASK_RUN_HOST=0.0.0.0
+      - DATABASE_URL=postgresql://postgres:postgres@userdb:5432/userservice
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./UserService/src:/app/src
+      - ./UserService/requirements.txt:/app/requirements.txt
+
+  presencedb:
+    build:
+      context: ./PresenceServiceDB
+    container_name: presencedb
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db_data2:/var/lib/postgresql/data
+
+  presenceservice:
+    build:
+      context: ./PresenceService
+    container_name: presenceservice
+    ports:
+      - "5001:5001"
+    depends_on:
+      - presencedb
+    env_file:
+      - ./PresenceService/.env
+    environment:
+      - FLASK_APP=src/app.py
+      - FLASK_RUN_HOST=0.0.0.0
+      - DATABASE_URL=postgresql://postgres:postgres@presencedb:5432/presenceservice
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./PresenceService/src:/app/src
+      - ./PresenceService/requirements.txt:/app/requirements.txt
+
+volumes:
+  db_data:
+  db_data2:
