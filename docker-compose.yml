@@ -38,7 +38,7 @@ services:
       context: ./UserService
     container_name: userservice
     ports:
-      - "5000:5000"
+      - "6000:5000"
     depends_on:
       - userdb
     env_file:
@@ -83,6 +83,38 @@ services:
       - ./PresenceService/src:/app/src
       - ./PresenceService/requirements.txt:/app/requirements.txt
 
+  channeldb:
+    build:
+      context: ./ChannelServiceDB
+    container_name: channeldb
+    ports:
+      - "5434:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db_data3:/var/lib/postgresql/data
+
+  channelservice:
+    build:
+      context: ./ChannelService
+    container_name: channelservice
+    ports:
+      - "5002:5001"
+    depends_on:
+      - channeldb
+    env_file:
+      - ./ChannelService/.env
+    environment:
+      - FLASK_APP=src/app.py
+      - FLASK_RUN_HOST=0.0.0.0
+      - DATABASE_URL=postgresql://postgres:postgres@channeldb:5432/channelservice
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./ChannelService/src:/app/src
+      - ./ChannelService/requirements.txt:/app/requirements.txt
+
 volumes:
   db_data:
   db_data2:
+  db_data3:
