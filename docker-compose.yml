@@ -20,6 +20,8 @@ services:
       - ./APIGateway/kong.yml:/etc/kong/kong.yml:ro
     depends_on:
       - userservice
+      - presenceservice
+      - channelservice
 
   userdb:
     build:
@@ -100,7 +102,7 @@ services:
       context: ./ChannelService
     container_name: channelservice
     ports:
-      - "5002:5001"
+      - "5002:5000"
     depends_on:
       - channeldb
     env_file:
