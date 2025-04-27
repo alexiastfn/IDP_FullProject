@@ -116,7 +116,26 @@ services:
       - ./ChannelService/src:/app/src
       - ./ChannelService/requirements.txt:/app/requirements.txt
 
+  loki:
+    image: grafana/loki:latest
+    ports:
+      - "3100:3100"
+    volumes:
+      - loki-data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - loki
+
 volumes:
   db_data:
   db_data2:
   db_data3:
+  loki-data:
+  grafana-data:
