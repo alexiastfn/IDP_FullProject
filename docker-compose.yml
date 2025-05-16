@@ -24,9 +24,7 @@ services:
       - channelservice
 
   userdb:
-    build:
-      context: ./UserServiceDB
-    container_name: userdb
+    image: userdb:latest
     ports:
       - "5432:5432"
     environment:
@@ -36,9 +34,7 @@ services:
       - db_data:/var/lib/postgresql/data
 
   userservice:
-    build:
-      context: ./UserService
-    container_name: userservice
+    image: userservice:latest
     ports:
       - "6000:5000"
     depends_on:
@@ -55,9 +51,7 @@ services:
       - ./UserService/requirements.txt:/app/requirements.txt
 
   presencedb:
-    build:
-      context: ./PresenceServiceDB
-    container_name: presencedb
+    image: presencedb:latest
     ports:
       - "5435:5432"
     environment:
@@ -67,9 +61,7 @@ services:
       - db_data2:/var/lib/postgresql/data
 
   presenceservice:
-    build:
-      context: ./PresenceService
-    container_name: presenceservice
+    image: presenceservice:latest
     ports:
       - "5001:5001"
     depends_on:
@@ -86,9 +78,7 @@ services:
       - ./PresenceService/requirements.txt:/app/requirements.txt
 
   channeldb:
-    build:
-      context: ./ChannelServiceDB
-    container_name: channeldb
+    image: channeldb:latest
     ports:
       - "5434:5432"
     environment:
@@ -98,11 +88,9 @@ services:
       - db_data3:/var/lib/postgresql/data
 
   channelservice:
-    build:
-      context: ./ChannelService
-    container_name: channelservice
+    image: channelservice:latest
     ports:
-      - "5002:5002"
+      - "5002:5000"
     depends_on:
       - channeldb
     env_file:
@@ -135,7 +123,6 @@ services:
 
   portainer:
     image: portainer/portainer-ce:latest
-    container_name: portainer
     ports:
       - "9000:9000"
     volumes:
@@ -150,5 +137,3 @@ volumes:
   loki-data:
   grafana-data:
   portainer_data:
-
-  
