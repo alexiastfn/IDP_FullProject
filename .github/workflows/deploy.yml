@@ -24,23 +24,23 @@ jobs:
 
     - name: Build and push images
       run: |
-        docker build -t ${{ secrets.DOCKER_HUB_USERNAME }}/userdb:latest ./UserServiceDB
-        docker push ${{ secrets.DOCKER_HUB_USERNAME }}/userdb:latest
+        docker build -t "$username"/userdb:latest ./UserServiceDB
+        docker push "$password"/userdb:latest
 
-        docker build -t ${{ secrets.DOCKER_HUB_USERNAME }}/userservice:latest ./UserService
-        docker push ${{ secrets.DOCKER_HUB_USERNAME }}/userservice:latest
+        docker build -t "$username"/userservice:latest ./UserService
+        docker push "$password"/userservice:latest
 
-        docker build -t ${{ secrets.DOCKER_HUB_USERNAME }}/presencedb:latest ./PresenceServiceDB
-        docker push ${{ secrets.DOCKER_HUB_USERNAME }}/presencedb:latest
+        docker build -t "$username"/presencedb:latest ./PresenceServiceDB
+        docker push "$password"/presencedb:latest
 
-        docker build -t ${{ secrets.DOCKER_HUB_USERNAME }}/presenceservice:latest ./PresenceService
-        docker push ${{ secrets.DOCKER_HUB_USERNAME }}/presenceservice:latest
+        docker build -t "$username"/presenceservice:latest ./PresenceService
+        docker push "$password"/presenceservice:latest
 
-        docker build -t ${{ secrets.DOCKER_HUB_USERNAME }}/channeldb:latest ./ChannelServiceDB
-        docker push ${{ secrets.DOCKER_HUB_USERNAME }}/channeldb:latest
+        docker build -t "$username"/channeldb:latest ./ChannelServiceDB
+        docker push "$password"/channeldb:latest
 
-        docker build -t ${{ secrets.DOCKER_HUB_USERNAME }}/channelservice:latest ./ChannelService
-        docker push ${{ secrets.DOCKER_HUB_USERNAME }}/channelservice:latest
+        docker build -t "$username"/channelservice:latest ./ChannelService
+        docker push "$password"/channelservice:latest
 
     - name: Deploy to Docker Swarm
       uses: appleboy/ssh-action@v0.1.7
@@ -49,5 +49,5 @@ jobs:
         username: ${{ secrets.SWARM_SSH_USER }}
         key: ${{ secrets.SWARM_SSH_KEY }}
         script: |
-          docker login -u ${{ secrets.DOCKER_HUB_USERNAME }} -p ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+          docker login -u "$username" -p "$password"
           docker stack deploy -c /path/to/your/docker-compose.yml pp_stack
