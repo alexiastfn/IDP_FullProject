@@ -42,12 +42,3 @@ jobs:
         docker build -t "$username"/channelservice:latest ./ChannelService
         docker push "$password"/channelservice:latest
 
-    - name: Deploy to Docker Swarm
-      uses: appleboy/ssh-action@v0.1.7
-      with:
-        host: ${{ secrets.SWARM_SSH_HOST }}
-        username: ${{ secrets.SWARM_SSH_USER }}
-        key: ${{ secrets.SWARM_SSH_KEY }}
-        script: |
-          docker login -u "$username" -p "$password"
-          docker stack deploy -c /path/to/your/docker-compose.yml pp_stack
