@@ -102,7 +102,7 @@ services:
       context: ./ChannelService
     container_name: channelservice
     ports:
-      - "5002:5000"
+      - "5002:5002"
     depends_on:
       - channeldb
     env_file:
