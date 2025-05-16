@@ -59,7 +59,7 @@ services:
       context: ./PresenceServiceDB
     container_name: presencedb
     ports:
-      - "5433:5432"
+      - "5435:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -133,9 +133,22 @@ services:
     depends_on:
       - loki
 
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    ports:
+      - "9000:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    restart: always
+
 volumes:
   db_data:
   db_data2:
   db_data3:
   loki-data:
   grafana-data:
+  portainer_data:
+
+  
