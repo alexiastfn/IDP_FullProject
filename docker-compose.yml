@@ -2,7 +2,7 @@ version: "3.8"
 
 services:
   kong:
-    image: kong:3.5
+    image: alexiastfn/idp_kong:latest
     container_name: kong
     environment:
       KONG_DATABASE: "off"
@@ -16,8 +16,8 @@ services:
     ports:
       - "8000:8000"
       - "8001:8001"
-    volumes:
-      - ./APIGateway/kong.yml:/etc/kong/kong.yml:ro
+    # volumes:
+    #   - ./APIGateway/kong.yml:/etc/kong/kong.yml:ro
     depends_on:
       - userservice
       - presenceservice
@@ -26,8 +26,7 @@ services:
       - proxy_net
 
   userdb:
-    build:
-      context: ./UserServiceDB
+    image: alexiastfn/idp_userservicedb:latest
     container_name: userdb
     environment:
       POSTGRES_USER: postgres
@@ -38,28 +37,30 @@ services:
       - backend_net
 
   userservice:
-    build:
-      context: ./UserService
+    image: alexiastfn/idp_userservice:latest
     container_name: userservice
     depends_on:
       - userdb
-    env_file:
-      - ./UserService/.env
     environment:
+      - JWT_SECRET_KEY=InstrumentePentruDezvoltareaProgramelorTM
+      - JWT_ACCESS_TOKEN_EXPIRES=604800
+      - PORT=5000
+      - DEBUG=True
       - FLASK_APP=src/app.py
       - FLASK_RUN_HOST=0.0.0.0
       - DATABASE_URL=postgresql://postgres:postgres@userdb:5432/userservice
       - PYTHONUNBUFFERED=1
-    volumes:
-      - ./UserService/src:/app/src
-      - ./UserService/requirements.txt:/app/requirements.txt
+    # env_file:
+    #   - ./UserService/.env
+    # volumes:
+    #   - ./UserService/src:/app/src
+    #   - ./UserService/requirements.txt:/app/requirements.txt
     networks:
       - backend_net
       - proxy_net
 
   presencedb:
-    build:
-      context: ./PresenceServiceDB
+    image: alexiastfn/idp_presenceservicedb:latest
     container_name: presencedb
     environment:
       POSTGRES_USER: postgres
@@ -70,28 +71,30 @@ services:
       - backend_net
 
   presenceservice:
-    build:
-      context: ./PresenceService
+    image: alexiastfn/idp_presenceservice:latest
     container_name: presenceservice
     depends_on:
       - presencedb
-    env_file:
-      - ./PresenceService/.env
+    # env_file:
+    #   - ./PresenceService/.env
     environment:
       - FLASK_APP=src/app.py
       - FLASK_RUN_HOST=0.0.0.0
       - DATABASE_URL=postgresql://postgres:postgres@presencedb:5432/presenceservice
+      - JWT_SECRET_KEY=InstrumentePentruDezvoltareaProgramelorTM
+      - JWT_ACCESS_TOKEN_EXPIRES=604800
+      - PORT=5001
+      - DEBUG=True
       - PYTHONUNBUFFERED=1
-    volumes:
-      - ./PresenceService/src:/app/src
-      - ./PresenceService/requirements.txt:/app/requirements.txt
+    # volumes:
+    #   - ./PresenceService/src:/app/src
+    #   - ./PresenceService/requirements.txt:/app/requirements.txt
     networks:
       - backend_net
       - proxy_net
 
   channeldb:
-    build:
-      context: ./ChannelServiceDB
+    image: alexiastfn/idp_channelservicedb:latest
     container_name: channeldb
     environment:
       POSTGRES_USER: postgres
@@ -102,27 +105,30 @@ services:
       - backend_net
 
   channelservice:
-    build:
-      context: ./ChannelService
+    image: alexiastfn/idp_channelservice:latest
     container_name: channelservice
     depends_on:
       - channeldb
-    env_file:
-      - ./ChannelService/.env
+    # env_file:
+    #   - ./ChannelService/.env
     environment:
       - FLASK_APP=src/app.py
       - FLASK_RUN_HOST=0.0.0.0
       - DATABASE_URL=postgresql://postgres:postgres@channeldb:5432/channelservice
+      - JWT_SECRET_KEY=InstrumentePentruDezvoltareaProgramelorTM
+      - JWT_ACCESS_TOKEN_EXPIRES=604800
+      - PORT=5002
+      - DEBUG=True
       - PYTHONUNBUFFERED=1
-    volumes:
-      - ./ChannelService/src:/app/src
-      - ./ChannelService/requirements.txt:/app/requirements.txt
+    # volumes:
+    #   - ./ChannelService/src:/app/src
+    #   - ./ChannelService/requirements.txt:/app/requirements.txt
     networks:
       - backend_net
       - proxy_net
 
   loki_idp:
-    build: ./Loki
+    image: alexiastfn/idp_loki:latest
     container_name: loki_idp
     ports:
       - "3100:3100"
@@ -135,7 +141,7 @@ services:
 
   promtail_idp:
     user: "0:0"
-    build: ./Promtail
+    image: alexiastfn/idp_promtail:latest
     container_name: promtail_idp
     environment:
       - HOSTNAME=IDP_MACHINE
@@ -184,7 +190,7 @@ services:
       - observability
 
   prometheus:
-    build: ./Prometheus
+    image: alexiastfn/idp_prometheus:latest
     container_name: prometheus
     ports:
       - "9090:9090"
@@ -205,6 +211,21 @@ services:
     networks:
       - admin_net
 
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@idp.localhost.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "8081:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - backend_net
+      - admin_net
+
 volumes:
   db_data:
   db_data2:
@@ -212,6 +233,7 @@ volumes:
   loki-data:
   grafana-data:
   portainer_data:
+  pgadmin_data:
 
 networks:
   backend_net:

@@ -1,0 +1,256 @@
+version: "3.8"
+
+services:
+  kong:
+    image: alexiastfn/idp_kong:latest
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /etc/kong/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+    ports:
+      - "8000:8000"
+      - "8001:8001"
+    networks:
+      - proxy_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  userdb:
+    image: alexiastfn/idp_userservicedb:latest
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - backend_net
+    deploy:
+      restart_policy:
+        condition: on-failure
+
+  userservice:
+    image: alexiastfn/idp_userservice:latest
+    environment:
+      - JWT_SECRET_KEY=InstrumentePentruDezvoltareaProgramelorTM
+      - JWT_ACCESS_TOKEN_EXPIRES=604800
+      - PORT=5000
+      - DEBUG=True
+      - FLASK_APP=src/app.py
+      - FLASK_RUN_HOST=0.0.0.0
+      - DATABASE_URL=postgresql://postgres:postgres@userdb:5432/userservice
+      - PYTHONUNBUFFERED=1
+    networks:
+      - backend_net
+      - proxy_net
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+
+  presencedb:
+    image: alexiastfn/idp_presenceservicedb:latest
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db_data2:/var/lib/postgresql/data
+    networks:
+      - backend_net
+    deploy:
+      restart_policy:
+        condition: on-failure
+
+  presenceservice:
+    image: alexiastfn/idp_presenceservice:latest
+    environment:
+      - FLASK_APP=src/app.py
+      - FLASK_RUN_HOST=0.0.0.0
+      - DATABASE_URL=postgresql://postgres:postgres@presencedb:5432/presenceservice
+      - JWT_SECRET_KEY=InstrumentePentruDezvoltareaProgramelorTM
+      - JWT_ACCESS_TOKEN_EXPIRES=604800
+      - PORT=5001
+      - DEBUG=True
+      - PYTHONUNBUFFERED=1
+    networks:
+      - backend_net
+      - proxy_net
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+
+  channeldb:
+    image: alexiastfn/idp_channelservicedb:latest
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db_data3:/var/lib/postgresql/data
+    networks:
+      - backend_net
+    deploy:
+      restart_policy:
+        condition: on-failure
+
+  channelservice:
+    image: alexiastfn/idp_channelservice:latest
+    environment:
+      - FLASK_APP=src/app.py
+      - FLASK_RUN_HOST=0.0.0.0
+      - DATABASE_URL=postgresql://postgres:postgres@channeldb:5432/channelservice
+      - JWT_SECRET_KEY=InstrumentePentruDezvoltareaProgramelorTM
+      - JWT_ACCESS_TOKEN_EXPIRES=604800
+      - PORT=5002
+      - DEBUG=True
+      - PYTHONUNBUFFERED=1
+    networks:
+      - backend_net
+      - proxy_net
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+
+  loki_idp:
+    image: alexiastfn/idp_loki:latest
+    ports:
+      - "3100:3100"
+    volumes:
+      - loki-data:/loki
+    command: -config.file=/etc/loki/loki-config.yaml
+    networks:
+      - observability
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  promtail_idp:
+    user: "0:0"
+    image: alexiastfn/idp_promtail:latest
+    environment:
+      - HOSTNAME=IDP_MACHINE
+    volumes:
+      - /var/log:/var/log
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      # - /etc/machine-id:/etc/machine-id
+      # - /etc/hostname:/etc/hostname
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: -config.file=/etc/promtail/promtail-config.yml
+    networks:
+      - observability
+    deploy:
+      mode: global
+      restart_policy:
+        condition: on-failure
+      # placement:
+      #   constraints:
+      #     - node.role == manager
+
+  grafana_idp:
+    image: grafana/grafana:latest
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - observability
+      - admin_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks:
+      - observability
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      placement:
+        constraints:
+          - node.role == manager
+
+  prometheus:
+    image: alexiastfn/idp_prometheus:latest
+    ports:
+      - "9090:9090"
+    networks:
+      - observability
+      - admin_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  portainer:
+    image: portainer/portainer-ce:latest
+    ports:
+      - "9000:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    networks:
+      - admin_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      placement:
+        constraints:
+          - node.role == manager
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@idp.localhost.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "8081:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - backend_net
+      - admin_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+volumes:
+  db_data:
+  db_data2:
+  db_data3:
+  loki-data:
+  grafana-data:
+  portainer_data:
+  pgadmin_data:
+
+networks:
+  backend_net:
+    internal: true
+  proxy_net:
+    driver: overlay
+  observability:
+    driver: overlay
+  admin_net:
+    driver: overlay
