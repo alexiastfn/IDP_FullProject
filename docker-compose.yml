@@ -1,4 +1,4 @@
-version: '3.8'
+version: "3.8"
 
 services:
   kong:
@@ -22,21 +22,25 @@ services:
       - userservice
       - presenceservice
       - channelservice
+    networks:
+      - proxy_net
 
   userdb:
-    image: userdb:latest
-    ports:
-      - "5432:5432"
+    build:
+      context: ./UserServiceDB
+    container_name: userdb
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     volumes:
       - db_data:/var/lib/postgresql/data
+    networks:
+      - backend_net
 
   userservice:
-    image: userservice:latest
-    ports:
-      - "6000:5000"
+    build:
+      context: ./UserService
+    container_name: userservice
     depends_on:
       - userdb
     env_file:
@@ -49,21 +53,26 @@ services:
     volumes:
       - ./UserService/src:/app/src
       - ./UserService/requirements.txt:/app/requirements.txt
+    networks:
+      - backend_net
+      - proxy_net
 
   presencedb:
-    image: presencedb:latest
-    ports:
-      - "5435:5432"
+    build:
+      context: ./PresenceServiceDB
+    container_name: presencedb
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     volumes:
       - db_data2:/var/lib/postgresql/data
+    networks:
+      - backend_net
 
   presenceservice:
-    image: presenceservice:latest
-    ports:
-      - "5001:5001"
+    build:
+      context: ./PresenceService
+    container_name: presenceservice
     depends_on:
       - presencedb
     env_file:
@@ -76,21 +85,26 @@ services:
     volumes:
       - ./PresenceService/src:/app/src
       - ./PresenceService/requirements.txt:/app/requirements.txt
+    networks:
+      - backend_net
+      - proxy_net
 
   channeldb:
-    image: channeldb:latest
-    ports:
-      - "5434:5432"
+    build:
+      context: ./ChannelServiceDB
+    container_name: channeldb
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     volumes:
       - db_data3:/var/lib/postgresql/data
+    networks:
+      - backend_net
 
   channelservice:
-    image: channelservice:latest
-    ports:
-      - "5002:5000"
+    build:
+      context: ./ChannelService
+    container_name: channelservice
     depends_on:
       - channeldb
     env_file:
@@ -103,23 +117,82 @@ services:
     volumes:
       - ./ChannelService/src:/app/src
       - ./ChannelService/requirements.txt:/app/requirements.txt
+    networks:
+      - backend_net
+      - proxy_net
 
-  loki:
-    image: grafana/loki:latest
+  loki_idp:
+    build: ./Loki
+    container_name: loki_idp
     ports:
       - "3100:3100"
+    restart: unless-stopped
     volumes:
       - loki-data:/loki
-    command: -config.file=/etc/loki/local-config.yaml
+    command: -config.file=/etc/loki/loki-config.yaml
+    networks:
+      - observability
 
-  grafana:
+  promtail_idp:
+    user: "0:0"
+    build: ./Promtail
+    container_name: promtail_idp
+    environment:
+      - HOSTNAME=IDP_MACHINE
+    volumes:
+      - /var/log:/var/log
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /etc/machine-id:/etc/machine-id
+      - /etc/hostname:/etc/hostname
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/promtail-config.yml
+    depends_on:
+      - loki_idp
+    networks:
+      - observability
+
+  grafana_idp:
     image: grafana/grafana:latest
+    container_name: grafana_idp
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    restart: unless-stopped
     ports:
       - "3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
     depends_on:
-      - loki
+      - loki_idp
+    networks:
+      - observability
+      - admin_net
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    restart: unless-stopped
+    networks:
+      - observability
+
+  prometheus:
+    build: ./Prometheus
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - cadvisor
+    networks:
+      - observability
+      - admin_net
 
   portainer:
     image: portainer/portainer-ce:latest
@@ -129,6 +202,8 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - portainer_data:/data
     restart: always
+    networks:
+      - admin_net
 
 volumes:
   db_data:
@@ -137,3 +212,10 @@ volumes:
   loki-data:
   grafana-data:
   portainer_data:
+
+networks:
+  backend_net:
+    internal: true
+  proxy_net:
+  observability:
+  admin_net:
